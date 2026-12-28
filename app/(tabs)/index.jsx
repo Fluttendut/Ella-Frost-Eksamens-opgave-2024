@@ -1,77 +1,61 @@
 import { router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { CalendarList } from "react-native-calendars";
 
+import Colors from "@/constants/Colors";
+import sharedStyles from "@/constants/sharedStyles";
+
+const colors = Colors.sage;
+
 export default function CalendarScreen() {
+  const { width } = useWindowDimensions();
+  // Kortets indre bredde: højst 520, minus sidens margen og kortets kant.
+  const calendarWidth = Math.min(width - 32, 520) - 2;
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Hardware Swap Calendar</Text>
-      <CalendarList
-        onDayPress={day => {
-          router.push({
-            pathname: "/modal-add-swap",
-            params: { selectedDate: day.dateString }
-          });
-        }}
-        theme={{
-          selectedDayBackgroundColor: "#00adf5",
-          todayTextColor: "#00adf5",
-          arrowColor: "orange"
-        }}
-      />
+      <View style={styles.calendarCard}>
+        <CalendarList
+          key={calendarWidth}
+          calendarWidth={calendarWidth}
+          onDayPress={day => {
+            router.push({
+              pathname: "/modal-add-swap",
+              params: { selectedDate: day.dateString }
+            });
+          }}
+          theme={{
+            calendarBackground: colors.card,
+            monthTextColor: colors.text,
+            textMonthFontWeight: "600",
+            textSectionTitleColor: colors.mutedText,
+            dayTextColor: colors.text,
+            todayTextColor: colors.primaryText,
+            todayBackgroundColor: colors.primary
+          }}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  ...sharedStyles,
   container: {
     flex: 1,
-    justifyContent: "center",
     alignItems: "center",
-    padding: 16
+    padding: 16,
+    backgroundColor: colors.background
   },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 20
-  },
-  slotContainer: {
+  calendarCard: {
+    flex: 1,
     width: "100%",
-    paddingHorizontal: 20
-  },
-  selectedDate: {
-    fontSize: 20,
-    fontWeight: "bold",
-    marginBottom: 10
-  },
-  slot: {
-    padding: 10,
-    marginVertical: 5,
-    borderRadius: 5,
-    width: "100%",
-    alignItems: "center"
-  },
-  availableSlot: {
-    backgroundColor: "green"
-  },
-  bookedSlot: {
-    backgroundColor: "red"
-  },
-  slotText: {
-    color: "white",
-    fontWeight: "bold"
-  },
-  inputContainer: {
-    marginTop: 20,
-    width: "100%",
-    paddingHorizontal: 20
-  },
-  input: {
-    height: 40,
-    borderColor: "gray",
+    maxWidth: 520,
+    overflow: "hidden",
+    backgroundColor: colors.card,
+    borderColor: colors.border,
     borderWidth: 1,
-    marginBottom: 12,
-    padding: 8,
-    width: "100%"
+    borderRadius: 16
   }
 });

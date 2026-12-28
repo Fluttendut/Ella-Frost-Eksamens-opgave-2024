@@ -1,13 +1,20 @@
 import React, { useState } from "react";
-import { View, TextInput, Button, StyleSheet, Alert } from "react-native";
+import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { signIn } from "../firebase-config";
 import { Stack, router } from "expo-router";
+
+import Colors from "@/constants/Colors";
+import styles from "@/constants/sharedStyles";
+
+const colors = Colors.sage;
 
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
 
   const handleSignIn = async () => {
+    setMessage("");
     try {
       const user = await signIn(email, password);
       if (user) {
@@ -16,46 +23,55 @@ export default function SignInScreen() {
         router.replace("/admin");
       }
     } catch (error) {
-      Alert.alert("Error signing in", error.message);
+      setMessage(`Error signing in. ${error.message}`);
     }
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={[styles.pageContent, { justifyContent: "center" }]}
+      keyboardShouldPersistTaps="handled">
       <Stack.Screen
         options={{
           title: "Sign In"
         }}
       />
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
-      <Button title="Sign In" onPress={handleSignIn} />
-    </View>
+      <View style={styles.card}>
+        <Text style={styles.title}>Sign In</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Email"
+          placeholderTextColor={colors.mutedText}
+          value={email}
+          onChangeText={setEmail}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Password"
+          placeholderTextColor={colors.mutedText}
+          secureTextEntry
+          value={password}
+          onChangeText={setPassword}
+        />
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.primaryButton}
+          onPress={handleSignIn}>
+          <Text style={styles.primaryButtonText}>Sign In</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={[styles.headerButton, { alignItems: "center", marginTop: 8 }]}
+          onPress={() => router.replace("/")}>
+          <Text style={styles.headerButtonText}>Back to calendar</Text>
+        </TouchableOpacity>
+        {message ? (
+          <Text aria-live="polite" style={styles.message}>
+            {message}
+          </Text>
+        ) : null}
+      </View>
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    padding: 16
-  },
-  input: {
-    height: 40,
-    borderColor: "gray",
-    borderWidth: 1,
-    marginBottom: 12,
-    padding: 8
-  }
-});
