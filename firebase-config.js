@@ -1,11 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { initializeApp } from "firebase/app";
 import {
+  getAuth,
   getReactNativePersistence,
   initializeAuth,
   signInWithEmailAndPassword
 } from "firebase/auth";
 import { getDatabase } from "firebase/database";
+import { Platform } from "react-native";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
@@ -22,10 +24,13 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
-// Initialize Firebase Authentication with persistence
-const auth = initializeAuth(app, {
-  persistence: getReactNativePersistence(AsyncStorage)
-});
+// Browseren husker selv login. På mobil gemmes login i AsyncStorage.
+const auth =
+  Platform.OS === "web"
+    ? getAuth(app)
+    : initializeAuth(app, {
+        persistence: getReactNativePersistence(AsyncStorage)
+      });
 
 // Initialize Firebase Realtime Database
 const database = getDatabase(app);
