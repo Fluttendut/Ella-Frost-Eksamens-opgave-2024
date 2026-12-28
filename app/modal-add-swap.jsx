@@ -5,11 +5,10 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
-  Button,
-  Alert
+  Button
 } from "react-native";
 import { useEffect, useState } from "react";
-import { getDatabase, onValue, ref, set } from "firebase/database";
+import { getDatabase, onValue, ref, update } from "firebase/database";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 
 export default function ModalScreen() {
@@ -18,13 +17,14 @@ export default function ModalScreen() {
   const [bookings, setBookings] = useState([]);
   const [timeSlots, setTimeSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState("");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     const db = getDatabase();
-    const bookingsRef = ref(db, "bookings");
+    const bookingsRef = ref(db, "slots");
     onValue(bookingsRef, snapshot => {
       const data = snapshot.val();
-      setBookings(data ? Object.values(data) : []);
+      setBookings(Object.keys(data || {}));
     });
   }, [selectedDate]);
 
@@ -43,9 +43,7 @@ export default function ModalScreen() {
       const slotTime = new Date(startOfDay);
       slotTime.setHours(startOfDay.getHours() + hour);
       if (slotTime > new Date()) {
-        const isBooked = bookings.some(
-          booking => booking.startDate === slotTime.getTime()
-        );
+        const isBooked = bookings.includes(String(slotTime.getTime()));
         slots.push({
           dateTime: slotTime.getTime(),
           booked: isBooked
@@ -56,8 +54,13 @@ export default function ModalScreen() {
   };
 
   const createEvent = async () => {
+    if (!selectedSlot) {
+      setMessage("Please choose a time first.");
+      return;
+    }
+
     if (!initials.match(/^[a-zA-Z]+$/)) {
-      Alert.alert("Please enter valid initials (letters only)");
+      setMessage("Please enter valid initials (letters only)");
       return;
     }
 
@@ -72,12 +75,18 @@ export default function ModalScreen() {
     const db = getDatabase();
     const bookingId = selectedSlot.dateTime;
 
-    const newBookingRef = ref(db, `bookings/${bookingId}`);
-    set(newBookingRef, event);
-
-    Alert.alert("Booking confirmed", `Booking ID: ${bookingId}`);
-    setInitials("");
-    fetchTimeSlots(selectedDate);
+    try {
+      // Gemmer begge dele eller ingen. Initialerne ligger kun i "bookings".
+      await update(ref(db), {
+        [`bookings/${bookingId}`]: event,
+        [`slots/${bookingId}`]: true
+      });
+      setMessage("Booking confirmed");
+      setInitials("");
+      setSelectedSlot("");
+    } catch {
+      setMessage("Booking failed. The time may be taken.");
+    }
   };
 
   return (
@@ -103,7 +112,7 @@ export default function ModalScreen() {
         <FlatList
           style={{ width: "100%", marginBottom: 20 }}
           data={timeSlots}
-          keyExtractor={item => item.time}
+          keyExtractor={item => String(item.dateTime)}
           renderItem={({ item: slot }) => (
             <TouchableOpacity
               style={[
@@ -145,8 +154,10 @@ export default function ModalScreen() {
           placeholder="Enter initials"
           value={initials}
           onChangeText={setInitials}
+          maxLength={10}
         />
         <Button title="Create Event" onPress={createEvent} />
+        {message ? <Text>{message}</Text> : null}
       </View>
     </View>
   );

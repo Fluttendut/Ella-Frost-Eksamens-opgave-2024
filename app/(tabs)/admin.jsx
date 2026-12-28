@@ -1,7 +1,7 @@
 import { auth } from "@/firebase-config";
 import { Stack, router } from "expo-router";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { getDatabase, onValue, ref, remove } from "firebase/database";
+import { getDatabase, onValue, ref, update } from "firebase/database";
 import React, { useEffect, useState } from "react";
 import { Alert, Button, StyleSheet, Text, View } from "react-native";
 
@@ -9,28 +9,34 @@ export default function AdminScreen() {
   const [bookings, setBookings] = useState([]);
 
   useEffect(() => {
+    let stopBookings = () => {};
     const unsubscribe = onAuthStateChanged(auth, user => {
+      stopBookings();
       if (!user) {
         // No user is signed in.
+        setBookings([]);
         router.replace("/sign-in");
+        return;
       }
+      const bookingsRef = ref(getDatabase(), "bookings");
+      stopBookings = onValue(bookingsRef, snapshot => {
+        const data = snapshot.val();
+        setBookings(data ? Object.entries(data) : []);
+      });
     });
 
-    return () => unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    const db = getDatabase();
-    const bookingsRef = ref(db, "bookings");
-    onValue(bookingsRef, snapshot => {
-      const data = snapshot.val();
-      setBookings(data ? Object.entries(data) : []);
-    });
+    return () => {
+      stopBookings();
+      unsubscribe();
+    };
   }, []);
 
   const deleteBooking = async eventId => {
     const db = getDatabase();
-    await remove(ref(db, `bookings/${eventId}`));
+    await update(ref(db), {
+      [`bookings/${eventId}`]: null,
+      [`slots/${eventId}`]: null
+    });
     Alert.alert("Booking deleted");
   };
 

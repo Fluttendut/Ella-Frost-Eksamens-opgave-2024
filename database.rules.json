@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "slots": {
+      ".read": true,
+      "$id": {
+        ".write": "(!data.exists() && newData.val() === true && newData.parent().parent().child('bookings').child($id).exists()) || (auth != null && auth.uid === 'SERVICE_DESK_UID' && !newData.exists() && !newData.parent().parent().child('bookings').child($id).exists())"
+      }
+    },
+    "bookings": {
+      ".read": "auth != null && auth.uid === 'SERVICE_DESK_UID'",
+      "$id": {
+        ".write": "(!data.exists() && newData.exists() && newData.parent().parent().child('slots').child($id).val() === true) || (auth != null && auth.uid === 'SERVICE_DESK_UID' && !newData.exists() && !newData.parent().parent().child('slots').child($id).exists())",
+        ".validate": "$id.matches(/^[0-9]{13}$/) && newData.hasChildren(['title', 'startDate', 'endDate', 'location', 'initials'])",
+        "title": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "startDate": { ".validate": "newData.isNumber() && newData.val() > now" },
+        "endDate": { ".validate": "newData.val() === newData.parent().child('startDate').val() + 3600000" },
+        "location": { ".validate": "newData.val() === 'IT Department'" },
+        "initials": { ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z]{1,10}$/)" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

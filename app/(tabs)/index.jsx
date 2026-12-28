@@ -1,34 +1,8 @@
 import { router } from "expo-router";
-import { getDatabase, onValue, ref } from "firebase/database";
-import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CalendarList } from "react-native-calendars";
 
 export default function CalendarScreen() {
-  const [bookings, setBookings] = useState([]);
-
-  useEffect(() => {
-    const db = getDatabase();
-    const bookingsRef = ref(db, "bookings");
-    onValue(bookingsRef, snapshot => {
-      const data = snapshot.val();
-
-      console.log("data", data);
-
-      // const markedDates = {};
-      // if (data) {
-      //   Object.values(data).forEach(booking => {
-      //     markedDates[booking.startDate.split("T")[0]] = {
-      //       marked: true,
-      //       dotColor: "black"
-      //     };
-      //   });
-      // }
-
-      // setBookings(markedDates);
-    });
-  }, []);
-
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Hardware Swap Calendar</Text>
