@@ -2,15 +2,18 @@ import {
   StyleSheet,
   Text,
   View,
-  FlatList,
+  ScrollView,
   TouchableOpacity,
-  TextInput,
-  Button,
-  Alert
+  TextInput
 } from "react-native";
 import { useEffect, useState } from "react";
-import { getDatabase, onValue, ref, set } from "firebase/database";
+import { getDatabase, onValue, ref, update } from "firebase/database";
 import { Stack, router, useLocalSearchParams } from "expo-router";
+
+import Colors from "@/constants/Colors";
+import sharedStyles from "@/constants/sharedStyles";
+
+const colors = Colors.sage;
 
 export default function ModalScreen() {
   const { selectedDate } = useLocalSearchParams();
@@ -18,13 +21,14 @@ export default function ModalScreen() {
   const [bookings, setBookings] = useState([]);
   const [timeSlots, setTimeSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState("");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     const db = getDatabase();
-    const bookingsRef = ref(db, "bookings");
+    const bookingsRef = ref(db, "slots");
     onValue(bookingsRef, snapshot => {
       const data = snapshot.val();
-      setBookings(data ? Object.values(data) : []);
+      setBookings(Object.keys(data || {}));
     });
   }, [selectedDate]);
 
@@ -43,9 +47,7 @@ export default function ModalScreen() {
       const slotTime = new Date(startOfDay);
       slotTime.setHours(startOfDay.getHours() + hour);
       if (slotTime > new Date()) {
-        const isBooked = bookings.some(
-          booking => booking.startDate === slotTime.getTime()
-        );
+        const isBooked = bookings.includes(String(slotTime.getTime()));
         slots.push({
           dateTime: slotTime.getTime(),
           booked: isBooked
@@ -56,8 +58,13 @@ export default function ModalScreen() {
   };
 
   const createEvent = async () => {
+    if (!selectedSlot) {
+      setMessage("Please choose a time first.");
+      return;
+    }
+
     if (!initials.match(/^[a-zA-Z]+$/)) {
-      Alert.alert("Please enter valid initials (letters only)");
+      setMessage("Please enter valid initials (letters only)");
       return;
     }
 
@@ -72,63 +79,107 @@ export default function ModalScreen() {
     const db = getDatabase();
     const bookingId = selectedSlot.dateTime;
 
-    const newBookingRef = ref(db, `bookings/${bookingId}`);
-    set(newBookingRef, event);
-
-    Alert.alert("Booking confirmed", `Booking ID: ${bookingId}`);
-    setInitials("");
-    fetchTimeSlots(selectedDate);
+    try {
+      // Gemmer begge dele eller ingen. Initialerne ligger kun i "bookings".
+      await update(ref(db), {
+        [`bookings/${bookingId}`]: event,
+        [`slots/${bookingId}`]: true
+      });
+      const bookedTime = new Date(bookingId).toLocaleString("en-US", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+        hour12: true
+      });
+      setMessage(
+        `Booking confirmed: ${bookedTime}\n\nPlease write down your time. You won't receive a confirmation anywhere else.`
+      );
+      setInitials("");
+      setSelectedSlot("");
+    } catch {
+      setMessage("Booking failed. The time may be taken.");
+    }
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.pageContent}
+      keyboardShouldPersistTaps="handled">
       <Stack.Screen
         options={{
+          title: "Book a swap",
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.text,
+          headerShadowVisible: false,
           headerRight: () => (
-            <Button title="Close" onPress={() => router.back()} />
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.headerButton}
+              onPress={() => router.back()}>
+              <Text style={styles.headerButtonText}>Close</Text>
+            </TouchableOpacity>
           )
         }}
       />
-      <Text style={styles.title}>Add Swapp</Text>
-
-      <View style={styles.slotContainer}>
+      <View style={styles.card}>
         <Text style={styles.selectedDate}>
-          {new Date(selectedDate).toLocaleDateString(undefined, {
+          {new Date(selectedDate).toLocaleDateString("en-US", {
             weekday: "long",
             year: "numeric",
             month: "long",
             day: "numeric"
           })}
         </Text>
-        <FlatList
-          style={{ width: "100%", marginBottom: 20 }}
-          data={timeSlots}
-          keyExtractor={item => item.time}
-          renderItem={({ item: slot }) => (
-            <TouchableOpacity
-              style={[
-                styles.slot,
-                slot.booked ? styles.bookedSlot : styles.availableSlot
-              ]}
-              disabled={slot.booked}
-              onPress={() => {
-                setSelectedSlot(slot);
-              }}>
-              <Text style={styles.slotText}>
-                {new Date(slot.dateTime).toLocaleString("en-US", {
-                  hour: "numeric",
-                  minute: "numeric",
-                  hour12: true
-                })}{" "}
-                {slot.booked ? "Booked" : "Available"}
-              </Text>
-            </TouchableOpacity>
-          )}
-        />
-      </View>
-      <View style={styles.inputContainer}>
-        {selectedSlot && (
-          <Text>
+
+        <View style={styles.slotGrid}>
+          {timeSlots.map(slot => {
+            const isSelected = selectedSlot?.dateTime === slot.dateTime;
+            return (
+              <View key={slot.dateTime} style={styles.slotCell}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={[
+                    styles.slot,
+                    slot.booked && styles.bookedSlot,
+                    isSelected && styles.selectedSlot
+                  ]}
+                  disabled={slot.booked}
+                  onPress={() => {
+                    setSelectedSlot(slot);
+                    setMessage("");
+                  }}>
+                  <Text
+                    style={[
+                      styles.slotTime,
+                      slot.booked && styles.bookedText,
+                      isSelected && styles.selectedText
+                    ]}>
+                    {new Date(slot.dateTime).toLocaleString("en-US", {
+                      hour: "numeric",
+                      minute: "numeric",
+                      hour12: true
+                    })}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.slotStatus,
+                      slot.booked && styles.bookedText,
+                      isSelected && styles.selectedText
+                    ]}>
+                    {slot.booked ? "Booked" : "Available"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </View>
+
+        {selectedSlot ? (
+          <Text style={styles.selectedInfo}>
             Selected Slot:{" "}
             {new Date(selectedSlot.dateTime).toLocaleString("en-US", {
               year: "numeric",
@@ -139,68 +190,86 @@ export default function ModalScreen() {
               hour12: true
             })}
           </Text>
-        )}
+        ) : null}
         <TextInput
           style={styles.input}
           placeholder="Enter initials"
+          placeholderTextColor={colors.mutedText}
           value={initials}
           onChangeText={setInitials}
+          maxLength={10}
         />
-        <Button title="Create Event" onPress={createEvent} />
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.primaryButton}
+          onPress={createEvent}>
+          <Text style={styles.primaryButtonText}>Book</Text>
+        </TouchableOpacity>
+        {message ? (
+          <Text aria-live="polite" style={styles.message}>
+            {message}
+          </Text>
+        ) : null}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 16
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 20
-  },
-  slotContainer: {
-    width: "100%",
-    paddingHorizontal: 20
-  },
+  ...sharedStyles,
   selectedDate: {
+    color: colors.text,
     fontSize: 20,
-    fontWeight: "bold",
-    marginBottom: 10
+    fontWeight: "600",
+    marginBottom: 16
+  },
+  slotGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginHorizontal: -4,
+    marginBottom: 16
+  },
+  slotCell: {
+    width: "33.333%",
+    padding: 4
   },
   slot: {
-    padding: 10,
-    marginVertical: 5,
-    borderRadius: 5,
-    width: "100%",
-    alignItems: "center"
-  },
-  availableSlot: {
-    backgroundColor: "green"
+    minHeight: 60,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 8,
+    backgroundColor: colors.soft,
+    borderColor: colors.soft,
+    borderWidth: 1,
+    borderRadius: 10
   },
   bookedSlot: {
-    backgroundColor: "red"
+    backgroundColor: colors.booked,
+    borderColor: colors.booked
   },
-  slotText: {
-    color: "white",
-    fontWeight: "bold"
+  selectedSlot: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary
   },
-  inputContainer: {
-    marginTop: 20,
-    width: "100%",
-    paddingHorizontal: 20
+  slotTime: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "600"
   },
-  input: {
-    height: 40,
-    borderColor: "gray",
-    borderWidth: 1,
-    marginBottom: 12,
-    padding: 8,
-    width: "100%"
+  slotStatus: {
+    color: colors.mutedText,
+    fontSize: 13,
+    marginTop: 2
+  },
+  bookedText: {
+    color: colors.bookedText
+  },
+  selectedText: {
+    color: colors.primaryText
+  },
+  selectedInfo: {
+    color: colors.text,
+    fontSize: 15,
+    marginBottom: 12
   }
 });

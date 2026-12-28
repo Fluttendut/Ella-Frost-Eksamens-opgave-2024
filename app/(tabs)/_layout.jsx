@@ -4,6 +4,8 @@ import { Pressable } from "react-native";
 
 import Colors from "@/constants/Colors";
 
+const colors = Colors.sage;
+
 // You can explore the built-in icon families and icons on the web at https://icons.expo.fyi/
 function TabBarIcon(props) {
   return <FontAwesome size={28} style={{ marginBottom: -3 }} {...props} />;
@@ -13,7 +15,16 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors["light"].tint
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.mutedText,
+        tabBarActiveBackgroundColor: colors.soft,
+        tabBarStyle: {
+          backgroundColor: colors.card,
+          borderTopColor: colors.border
+        },
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.text,
+        headerShadowVisible: false
       }}>
       <Tabs.Screen
         name="index"
@@ -29,6 +40,7 @@ export default function TabLayout() {
                   <FontAwesome
                     name="info-circle"
                     size={25}
+                    color={colors.primary}
                     style={{ marginRight: 15, opacity: pressed ? 0.5 : 1 }}
                   />
                 )}
