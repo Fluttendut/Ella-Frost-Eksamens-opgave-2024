@@ -85,7 +85,18 @@ export default function ModalScreen() {
         [`bookings/${bookingId}`]: event,
         [`slots/${bookingId}`]: true
       });
-      setMessage("Booking confirmed");
+      const bookedTime = new Date(bookingId).toLocaleString("en-US", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+        hour12: true
+      });
+      setMessage(
+        `Booking confirmed: ${bookedTime}\n\nPlease write down your time. You won't receive a confirmation anywhere else.`
+      );
       setInitials("");
       setSelectedSlot("");
     } catch {
